@@ -1,0 +1,24 @@
+# Replace the placeholder usernames with the real GitHub usernames.
+# Last matching pattern wins. Default owner = team leader.
+*                                   @duong-github-username
+
+/faceguard/core/                    @duong-github-username
+/faceguard/sources.py               @duong-github-username
+/eval/                              @duong-github-username
+/run.py                             @duong-github-username
+
+/faceguard/models/detection/        @chien-github-username
+/faceguard/models/recognition/      @chien-github-username
+/scripts/enroll.py                  @chien-github-username
+
+/faceguard/models/liveness/         @huy-github-username
+
+/server/                            @duy-github-username
+/docker-compose.yml                 @duy-github-username
+
+/web/                               @thinh-github-username
+/data/                              @thinh-github-username
+
+# Contract and API changes also need the team leader.
+/faceguard/core/interfaces.py       @duong-github-username
+/server/app.py                      @duy-github-username @duong-github-username

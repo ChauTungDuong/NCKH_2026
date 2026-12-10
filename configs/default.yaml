@@ -1,0 +1,35 @@
+# All tunable values live here. Do not hard-code them in the code.
+seed: 0
+device_id: door-01
+api_url: http://127.0.0.1:8000
+
+source:
+  fps: 30  # timestamps for synthetic / image-folder sources
+
+# Components: `name` picks an entry of the REGISTRY in the package, other keys go to __init__.
+detector: {name: stub, p_no_face: 0.0}
+quality: {name: basic, min_face: 40, min_blur: 20.0, min_brightness: 40.0, max_brightness: 220.0}
+cropper: {name: default, fas_scale: 2.0, fas_size: 224}   # fas_scale: FAS crop side / face box side
+liveness: {name: stub, mode: constant, value: 0.9}         # mode: constant | random
+recognizer: {name: stub, noise: 0.3}
+gallery: {name: memory, path: weights/gallery.npz}
+
+# Decision thresholds (see core/decision.py).
+decision:
+  tau_l: 0.5
+  delta_l: 0.1
+  tau_id: 0.6
+  delta_id: 0.05
+
+# One door-entry attempt (see core/pipeline.py). Times in seconds.
+pipeline:
+  n_frames: 5      # good frames to collect
+  min_frames: 3    # on timeout, decide only if at least this many good frames were collected
+  timeout_s: 3.0
+  cooldown_s: 2.0
+
+# Several sinks run at the same time. The http sink is dropped by `run.py --no-server`.
+sinks:
+  - {name: console}
+  - {name: jsonl, path: runs/events.jsonl}
+  - {name: http, timeout: 0.5, outbox: runs/outbox.jsonl}

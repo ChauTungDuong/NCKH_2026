@@ -1,0 +1,16 @@
+data/raw
+weights/
+runs/
+*.onnx
+*.pt
+*.npz
+*.db
+.env
+__pycache__/
+node_modules/
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/

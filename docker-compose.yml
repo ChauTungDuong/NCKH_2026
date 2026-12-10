@@ -1,0 +1,18 @@
+# For later: PostgreSQL + pgvector for the server (Duy). Not needed for the default SQLite setup.
+#   docker compose up -d postgres
+#   pip install "psycopg[binary]"
+#   DATABASE_URL=postgresql+psycopg://faceguard:faceguard@localhost:5432/faceguard uvicorn server.app:app
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: faceguard
+      POSTGRES_PASSWORD: faceguard
+      POSTGRES_DB: faceguard
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+volumes:
+  pgdata:
