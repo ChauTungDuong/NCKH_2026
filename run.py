@@ -12,6 +12,7 @@ from collections import Counter, defaultdict
 
 import cv2
 
+from faceguard.core.events import HttpSink
 from faceguard.core.pipeline import Pipeline
 from faceguard.core.registry import build_pipeline, build_sinks, load_config
 from faceguard.sources import open_source
@@ -60,8 +61,13 @@ def main(argv: list[str] | None = None) -> None:
     max_frames = args.max_frames
     if max_frames is None and args.source == "synthetic":
         max_frames = 300  # synthetic is endless
-    if len(pipe.gallery.templates) == 0:
+    if len(pipe.gallery) == 0:
         print("note: gallery is empty -> everyone is DENIED_UNKNOWN (use scripts/enroll.py)")
+    for sink in pipe.sinks:  # send events kept from an earlier run while the server was down
+        if isinstance(sink, HttpSink):
+            sent, pending = sink.flush_outbox()
+            if sent or pending:
+                print(f"outbox: re-sent {sent}, still pending {pending}")
 
     counts: Counter = Counter()
     latency: dict[str, list[float]] = defaultdict(list)

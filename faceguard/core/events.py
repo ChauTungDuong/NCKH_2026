@@ -4,6 +4,7 @@ Depends only on pydantic (+ stdlib) so that ``server/`` can import ``Event`` dir
 """
 
 import json
+import urllib.error
 import urllib.request
 import uuid
 from datetime import datetime, timezone
@@ -57,15 +58,20 @@ class JsonlSink:
 
 
 class HttpSink:
-    """POST the event to the server. On any failure, append it to the outbox file."""
+    """POST the event to the server.
+
+    * network error / timeout / HTTP 5xx -> append to the outbox (retried by ``flush_outbox``)
+    * HTTP 4xx (the server refuses the payload; retrying cannot help) -> ``<outbox>.rejected``
+    """
 
     def __init__(self, url: str, timeout: float = 0.5, outbox: str = "runs/outbox.jsonl") -> None:
         self.url = url
         self.timeout = timeout
         self.outbox = Path(outbox)
+        self.rejected = Path(str(outbox) + ".rejected")
 
-    def emit(self, event: Event) -> None:
-        body = event.model_dump_json()
+    def _post(self, body: str) -> str:
+        """Returns "ok", "retry" or "rejected"."""
         req = urllib.request.Request(
             self.url,
             data=body.encode("utf-8"),
@@ -74,10 +80,43 @@ class HttpSink:
         )
         try:
             with urllib.request.urlopen(req, timeout=self.timeout):
-                pass
-        except OSError:  # connection refused, timeout, HTTP error (all subclass OSError)
+                return "ok"
+        except urllib.error.HTTPError as e:
+            return "rejected" if 400 <= e.code < 500 else "retry"
+        except OSError:  # connection refused, timeout, ...
+            return "retry"
+
+    def emit(self, event: Event) -> None:
+        body = event.model_dump_json()
+        status = self._post(body)
+        if status == "retry":
             _append_line(self.outbox, body)
-            # TODO(Duong): add a retry job that replays runs/outbox.jsonl when the server is back.
+        elif status == "rejected":
+            _append_line(self.rejected, body)
+
+    def flush_outbox(self) -> tuple[int, int]:
+        """Re-send the outbox. Returns (sent, still_pending).
+
+        Safe to call repeatedly: the server ignores a repeated ``event_id``.
+        """
+        if not self.outbox.is_file():
+            return 0, 0
+        lines = [x for x in self.outbox.read_text(encoding="utf-8").splitlines() if x.strip()]
+        pending, sent = [], 0
+        for i, body in enumerate(lines):
+            status = self._post(body)
+            if status == "ok":
+                sent += 1
+            elif status == "rejected":
+                _append_line(self.rejected, body)
+            else:
+                pending = lines[i:]  # server still down: keep the rest, stop early
+                break
+        if pending:
+            self.outbox.write_text("\n".join(pending) + "\n", encoding="utf-8")
+        else:
+            self.outbox.unlink()
+        return sent, len(pending)
 
 
 SINKS = {"console": ConsoleSink, "jsonl": JsonlSink, "http": HttpSink}

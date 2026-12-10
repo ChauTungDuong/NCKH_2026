@@ -55,7 +55,9 @@ python -m eval.run_recog_eval --csv test.csv --model stub       # đánh giá nh
 Gõ `make` cũng được nếu có: `make setup | lint | format | test | run | server`.
 
 Bỏ `--no-server` thì thiết bị gửi sự kiện tới `api_url` trong config; nếu máy chủ tắt, sự kiện được
-ghi vào `runs/outbox.jsonl`.
+ghi vào `runs/outbox.jsonl` và được gửi lại tự động ở lần `run.py` kế tiếp (hoặc chạy tay
+`python scripts/replay_outbox.py`). Sự kiện bị server từ chối (HTTP 4xx) nằm ở
+`runs/outbox.jsonl.rejected`. Config được kiểm tra khi nạp, sai sẽ báo lỗi rõ ràng.
 
 ## Cấu trúc thư mục
 
@@ -151,8 +153,10 @@ config; `core/registry.py` truyền chúng vào `__init__` (và truyền `seed` 
 
 ## Việc cần làm (TODO theo người)
 
-- **Dương**: sau khi nhóm có mô hình thật, thêm replay `outbox.jsonl` (`core/events.py`); chỉnh
-  ngưỡng `tau_*`, `delta_*` bằng `eval.metrics.choose_threshold` trên tập validation.
+- **Dương**: sau khi nhóm có mô hình thật, chỉnh ngưỡng `tau_*`, `delta_*` bằng
+  `eval.metrics.choose_threshold` trên tập validation.
+
+Danh sách việc chi tiết theo mốc: [docs/tasks.md](docs/tasks.md).
 - **Chiến**: detector thật (`models/detection/__init__.py`), bộ lọc chất lượng tốt hơn,
   recognizer thật (`models/recognition/__init__.py`), gallery lớn/ANN nếu cần.
 - **Huy**: mô hình liveness thật (`models/liveness/__init__.py`), code huấn luyện trong `train/`.

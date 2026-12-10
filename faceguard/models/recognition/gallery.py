@@ -16,6 +16,9 @@ class InMemoryGallery:
     def __init__(self) -> None:
         self.templates: dict[str, np.ndarray] = {}  # user_id -> (k, 512)
 
+    def __len__(self) -> int:
+        return len(self.templates)
+
     def add(self, user_id: str, embeddings: np.ndarray) -> None:
         emb = _normalise(embeddings)
         old = self.templates.get(user_id)

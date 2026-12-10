@@ -20,7 +20,8 @@ flowchart LR
 - `Event` (pydantic, `faceguard/core/events.py`) là hợp đồng duy nhất giữa thiết bị và máy chủ;
   máy chủ import lại đúng lớp này, không định nghĩa lại.
 - Nhiều sink chạy cùng lúc (cấu hình `sinks` trong config). `HttpSink` có timeout ngắn; lỗi thì ghi
-  vào `runs/outbox.jsonl` để gửi lại sau (TODO Dương). Máy chủ nhận trùng `event_id` thì trả lại bản
+  vào `runs/outbox.jsonl`; `HttpSink.flush_outbox()` (gọi lúc `run.py` khởi động hoặc qua
+`scripts/replay_outbox.py`) gửi lại. HTTP 4xx là lỗi vĩnh viễn nên chuyển sang `.rejected`. Máy chủ nhận trùng `event_id` thì trả lại bản
   ghi cũ, không tạo bản thứ hai nên gửi lại là an toàn.
 - Cơ sở dữ liệu: SQLite mặc định; đặt `DATABASE_URL` để dùng PostgreSQL (`docker-compose.yml` có
   sẵn `pgvector/pgvector`). Bảng: `users`, `face_templates`, `access_events`.
