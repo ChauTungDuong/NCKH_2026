@@ -4,6 +4,7 @@ PY ?= python
 
 setup:
 	$(PY) -m pip install -e ".[dev,server]"
+	git config core.hooksPath .githooks
 
 lint:
 	$(PY) -m ruff check .

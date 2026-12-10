@@ -37,6 +37,14 @@ docs/readme-install
 
 Ví dụ: `feat(liveness): add MobileNetV3 FAS model`, `exp(eval): log baseline EER on LFW`.
 
+### Dùng AI agent (Claude Code, Codex, Copilot…)
+
+Được dùng, nhưng commit và PR chỉ mang tên **người dùng GitHub** chạy agent: không thêm dòng
+`Co-Authored-By: <agent>` hay "Generated with …". Bạn chịu trách nhiệm về code đã commit.
+Quy tắc cho agent nằm ở [AGENTS.md](AGENTS.md) (`CLAUDE.md` trỏ tới đó). Hook `.githooks/commit-msg`
+chặn các dòng này; bật một lần sau khi clone: `git config core.hooksPath .githooks`
+(`make setup` làm giúp).
+
 ## Pull request
 
 1. Chạy `ruff check`, `ruff format --check`, `pytest` ở máy mình trước khi mở PR.

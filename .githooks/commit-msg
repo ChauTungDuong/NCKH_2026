@@ -1,0 +1,8 @@
+#!/bin/sh
+# Reject commit messages that credit an AI agent. Commits must carry only the human author.
+# Enable once per clone:  git config core.hooksPath .githooks   (make setup does it)
+if grep -iEq '^co-authored-by:.*(claude|anthropic|codex|openai|copilot|chatgpt|gpt|gemini|cursor|aider|devin)|generated with .*(claude|codex)' "$1"; then
+    echo "commit rejected: remove the AI 'Co-Authored-By' / 'Generated with' line." >&2
+    echo "Only the GitHub user who commits should appear (see CONTRIBUTING.md)." >&2
+    exit 1
+fi

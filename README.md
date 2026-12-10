@@ -36,7 +36,11 @@ python -m venv .venv
 pip install -e ".[dev,server]"
 ```
 
-(Linux/macOS: `make setup`.)
+```powershell
+git config core.hooksPath .githooks   # chặn dòng Co-Authored-By của AI agent (xem CONTRIBUTING.md)
+```
+
+(Linux/macOS: `make setup` làm cả hai bước.)
 
 ## Lệnh chạy
 
