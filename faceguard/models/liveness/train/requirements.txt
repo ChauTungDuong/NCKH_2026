@@ -1,0 +1,9 @@
+# Training / export dependencies (not needed to run the pipeline). Pin on first working run.
+torch>=2.5
+torchvision>=0.20
+timm>=1.0
+onnx>=1.16
+onnxruntime>=1.18
+pyyaml
+numpy
+opencv-python-headless
