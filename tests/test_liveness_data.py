@@ -246,3 +246,31 @@ def test_crop_dataset(fake_celeba, tmp_path):
     assert ds[live_idx][1].item() == 0.0  # synth_p=1 turned the live image into an attack
     plain = CropDataset(out, "train", size=64, train=False, synth_p=1.0)
     assert plain[live_idx][1].item() == 1.0  # never altered when not training
+
+
+def test_resolve_leakage_keeps_train_and_reports():
+    rows = [
+        make_row("a", 1, "live", "p1", "d", split="train"),
+        make_row("b", 0, "print", "p1", "d", split="test"),  # same person leaked into test
+        make_row("c", 1, "live", "p2", "d", split="test"),
+        make_row("d", 1, "live", "p1", "other", split="test"),  # other dataset: not the same person
+    ]
+    kept, leaked = splits.resolve_leakage(rows)
+    assert leaked == [("d", "p1")]
+    assert sorted(r["path"] for r in kept) == ["a", "c", "d"]
+    splits.check_no_leakage(kept)
+    assert splits.resolve_leakage(kept) == (kept, [])
+
+
+def test_prepare_parallel_matches_sequential(fake_celeba, tmp_path):
+    rows = celeba_spoof.build_rows(fake_celeba)
+    cfg = load_config("configs/default.yaml")
+    cropper = create(detection.CROPPER_REGISTRY, cfg["cropper"], 0)
+    seq, s0 = prepare.prepare(rows, fake_celeba, tmp_path / "a", cropper, "dataset")
+    par, s1 = prepare.prepare_parallel(
+        rows, fake_celeba, tmp_path / "b", "configs/default.yaml", "dataset", workers=2
+    )
+    assert seq == par and s0 == s1 == 0  # same rows, same order
+    a = cv2.imread(str(tmp_path / "a" / seq[3]["path"]))
+    b = cv2.imread(str(tmp_path / "b" / par[3]["path"]))
+    assert np.array_equal(a, b)

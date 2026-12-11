@@ -64,30 +64,72 @@ def largest(faces: list[Face]) -> Face:
     return max(faces, key=lambda f: (f.bbox[2] - f.bbox[0]) * (f.bbox[3] - f.bbox[1]))
 
 
+def process_one(i, row, data_root, out_dir, cropper, bbox_source, detector):
+    """Crop one image; return the new manifest row, or None if unreadable / no face."""
+    src = Path(data_root) / row["path"]
+    frame = cv2.imread(str(src))
+    if frame is None:
+        return None
+    if bbox_source == "dataset":
+        face = dataset_face(src, frame)
+    else:
+        faces = detector.detect(frame)
+        face = largest(faces) if faces else None
+    if face is None:
+        return None
+    crop = cropper.crop_fas(frame, face)
+    rel = Path(row["dataset"]) / (row["split"] or "all") / f"{i:08d}.png"
+    (Path(out_dir) / rel).parent.mkdir(parents=True, exist_ok=True)
+    cv2.imwrite(str(Path(out_dir) / rel), crop)  # PNG: lossless, adds no new JPEG artefacts
+    return {**row, "path": rel.as_posix()}
+
+
 def prepare(rows, data_root, out_dir, cropper, bbox_source, detector=None, limit=None):
     """Return (new_rows, n_skipped). New rows point to PNGs relative to ``out_dir``."""
-    data_root, out_dir = Path(data_root), Path(out_dir)
-    new_rows, skipped = [], 0
-    for i, row in enumerate(rows[:limit]):
-        src = data_root / row["path"]
-        frame = cv2.imread(str(src))
-        if frame is None:
-            skipped += 1
-            continue
-        if bbox_source == "dataset":
-            face = dataset_face(src, frame)
-        else:
-            faces = detector.detect(frame)
-            face = largest(faces) if faces else None
-        if face is None:
-            skipped += 1
-            continue
-        crop = cropper.crop_fas(frame, face)
-        rel = Path(row["dataset"]) / (row["split"] or "all") / f"{i:08d}.png"
-        (out_dir / rel).parent.mkdir(parents=True, exist_ok=True)
-        cv2.imwrite(str(out_dir / rel), crop)  # PNG: lossless, adds no new JPEG artefacts
-        new_rows.append({**row, "path": rel.as_posix()})
-    return new_rows, skipped
+    results = [
+        process_one(i, row, data_root, out_dir, cropper, bbox_source, detector)
+        for i, row in enumerate(rows[:limit])
+    ]
+    new_rows = [r for r in results if r is not None]
+    return new_rows, len(results) - len(new_rows)
+
+
+_WORKER: dict = {}
+
+
+def _worker_init(config_path, bbox_source):
+    cv2.setNumThreads(1)  # one OpenCV thread per process: avoid oversubscription
+    cfg = load_config(config_path)
+    seed = cfg.get("seed", 0)
+    _WORKER["cropper"] = create(detection.CROPPER_REGISTRY, cfg["cropper"], seed)
+    _WORKER["detector"] = build_detector(cfg, bbox_source)
+    _WORKER["bbox_source"] = bbox_source
+
+
+def _worker_job(job):
+    i, row, data_root, out_dir = job
+    return process_one(
+        i, row, data_root, out_dir, _WORKER["cropper"], _WORKER["bbox_source"], _WORKER["detector"]
+    )
+
+
+def prepare_parallel(rows, data_root, out_dir, config_path, bbox_source, workers, limit=None):
+    """Same result as ``prepare`` (same order) using ``workers`` processes."""
+    import multiprocessing as mp
+
+    # "spawn", not "fork": forking a process that already used OpenCV threads can deadlock
+    ctx = mp.get_context("spawn")
+    jobs = [(i, row, str(data_root), str(out_dir)) for i, row in enumerate(rows[:limit])]
+    with ctx.Pool(workers, _worker_init, (config_path, bbox_source)) as pool:
+        results = list(pool.imap(_worker_job, jobs, chunksize=64))
+    new_rows = [r for r in results if r is not None]
+    return new_rows, len(results) - len(new_rows)
+
+
+def build_detector(cfg: dict, bbox_source: str):
+    if bbox_source == "detector":
+        return create(detection.REGISTRY, cfg["detector"], cfg.get("seed", 0))
+    return OpenCVFaces() if bbox_source == "opencv" else None
 
 
 def write_crops_manifest(rows: list[dict], path: Path) -> None:
@@ -105,22 +147,23 @@ def main(argv=None) -> None:
     ap.add_argument("--config", default="configs/default.yaml")
     ap.add_argument("--bbox-source", choices=["dataset", "detector", "opencv"], default="detector")
     ap.add_argument("--limit", type=int, default=None)
+    ap.add_argument("--workers", type=int, default=1, help="processes (Kaggle has 4 CPUs)")
     args = ap.parse_args(argv)
 
     cfg = load_config(args.config)
-    seed = cfg.get("seed", 0)
-    cropper = create(detection.CROPPER_REGISTRY, cfg["cropper"], seed)
-    detector = None
-    if args.bbox_source == "detector":
-        detector = create(detection.REGISTRY, cfg["detector"], seed)
-        if cfg["detector"]["name"] == "stub":
-            print("WARNING: detector is 'stub' (fixed box); use --bbox-source dataset/opencv")
-    elif args.bbox_source == "opencv":
-        detector = OpenCVFaces()
+    if args.bbox_source == "detector" and cfg["detector"]["name"] == "stub":
+        print("WARNING: detector is 'stub' (fixed box); use --bbox-source dataset/opencv")
     rows = read_manifest(args.manifest)
-    new_rows, skipped = prepare(
-        rows, args.data_root, args.out, cropper, args.bbox_source, detector, args.limit
-    )
+    if args.workers > 1:
+        new_rows, skipped = prepare_parallel(
+            rows, args.data_root, args.out, args.config, args.bbox_source, args.workers, args.limit
+        )
+    else:
+        cropper = create(detection.CROPPER_REGISTRY, cfg["cropper"], cfg.get("seed", 0))
+        detector = build_detector(cfg, args.bbox_source)
+        new_rows, skipped = prepare(
+            rows, args.data_root, args.out, cropper, args.bbox_source, detector, args.limit
+        )
     out_csv = Path(args.out) / "manifest_crops.csv"
     write_crops_manifest(new_rows, out_csv)
     print(f"wrote {len(new_rows)} crops to {args.out}; skipped (no image / no face): {skipped}")

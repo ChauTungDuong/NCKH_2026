@@ -55,3 +55,22 @@ def check_no_leakage(rows: list[dict]) -> None:
     if bad:
         sample = dict(list(bad.items())[:5])
         raise ValueError(f"{len(bad)} identities appear in several splits, e.g. {sample}")
+
+
+def resolve_leakage(rows: list[dict]) -> tuple[list[dict], list[tuple[str, str]]]:
+    """Drop the rows of identities found in several splits from every split but the earliest.
+
+    "Earliest" is train < val < test, so the larger training set is kept intact. Returns the
+    cleaned rows and the affected ``(dataset, identity)`` pairs. The official CelebA-Spoof
+    train/test split is not perfectly disjoint (see PLAN.md), so this is needed before use.
+    """
+    order = {"train": 0, "val": 1, "test": 2}
+    first: dict[tuple, int] = {}
+    for r in rows:
+        key = (r["dataset"], r["identity"])
+        first[key] = min(first.get(key, 9), order[r["split"]])
+    kept = [r for r in rows if order[r["split"]] == first[(r["dataset"], r["identity"])]]
+    seen: dict[tuple, set] = defaultdict(set)
+    for r in rows:
+        seen[(r["dataset"], r["identity"])].add(r["split"])
+    return kept, sorted(k for k, v in seen.items() if len(v) > 1)

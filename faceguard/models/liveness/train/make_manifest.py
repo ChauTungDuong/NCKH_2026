@@ -36,6 +36,10 @@ def main(argv=None) -> None:
 
     if args.kind == "celeba":
         rows = celeba_spoof.build_rows(args.root, tuple(args.keep.split(",")))
+        rows, leaked = splits.resolve_leakage(rows)
+        if leaked:
+            print(f"WARNING: {len(leaked)} identities were in several splits, kept in train:")
+            print(f"  {leaked}")
         if args.per_class:
             rows = celeba_spoof.subsample(rows, args.per_class, args.seed)
         rows = splits.carve_val(rows, args.val_frac, args.seed)
