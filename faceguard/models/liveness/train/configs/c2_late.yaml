@@ -1,0 +1,14 @@
+# Model C2: separate frequency branch fused with the backbone features (late fusion).
+# C1 and C2 use EXACTLY these settings except `model` / `model_args` (fair comparison).
+model: effb0_freq_late
+model_args: {freq: both}
+pretrained: true        # ImageNet weights (needs internet the first time; Kaggle: turn Internet on)
+input_size: 224
+epochs: 12
+batch_size: 64
+lr: 3.0e-4
+weight_decay: 1.0e-2
+ema_decay: 0.999
+synth_p: 0.0            # chance to turn a real image into a synthetic attack (RQ3)
+workers: 2
+datasets: []            # empty = every dataset in the manifest
