@@ -1,0 +1,44 @@
+# B4 research preset. Liveness is a stub. Calibrate identity thresholds on validation data.
+seed: 0
+device_id: door-01
+api_url: http://127.0.0.1:8000
+source: {fps: 30}
+
+detector:
+  name: scrfd
+  weights: weights/det_2.5g.onnx
+  input_size: [640, 640]
+  score_thresh: 0.5
+  nms_thresh: 0.4
+  max_faces: 0
+  providers: [CPUExecutionProvider]
+quality:
+  name: basic
+  min_face: 40
+  min_blur: 20.0
+  min_brightness: 40.0
+  max_brightness: 220.0
+  min_score: 0.5
+  max_roll_deg: 25.0
+  max_yaw_ratio: 0.40
+  min_pitch_ratio: 0.15
+  max_pitch_ratio: 0.85
+  blur_norm_size: 112
+cropper: {name: default, fas_scale: 2.0, fas_size: 224}
+liveness: {name: stub, mode: constant, value: 0.9}
+recognizer:
+  name: arcface_onnx
+  weights: weights/adaface_ir50_webface4m.onnx
+  input_size: 112
+  channel_order: bgr
+  mean: 127.5
+  std: 127.5
+  providers: [CPUExecutionProvider]
+gallery: {name: memory, path: weights/gallery_b4.npz, agg: max}
+
+decision: {tau_l: 0.5, delta_l: 0.1, tau_id: 0.6, delta_id: 0.05}
+pipeline: {n_frames: 5, min_frames: 3, timeout_s: 3.0, cooldown_s: 2.0}
+sinks:
+  - {name: console}
+  - {name: jsonl, path: runs/events.jsonl}
+  - {name: http, timeout: 0.5, outbox: runs/outbox.jsonl}
