@@ -6,11 +6,14 @@ To add a real detector: write a class with ``detect(frame) -> list[Face]`` and a
 
 from faceguard.models.detection.crop import Cropper
 from faceguard.models.detection.quality import BasicQuality
+from faceguard.models.detection.scrfd import ScrfdDetector
 from faceguard.models.detection.stub import StubDetector
+from faceguard.models.detection.yunet import YuNetDetector
 
 REGISTRY = {
     "stub": StubDetector,
-    # TODO(Chien): "scrfd": ScrfdDetector, "retinaface": RetinaFaceDetector, ...
+    "scrfd": ScrfdDetector,
+    "yunet": YuNetDetector,
 }
 QUALITY_REGISTRY = {"basic": BasicQuality}
 CROPPER_REGISTRY = {"default": Cropper}
